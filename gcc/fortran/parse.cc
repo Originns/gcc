@@ -1483,6 +1483,7 @@ decode_gcc_attribute (void)
   old_locus = gfc_current_locus;
 
   match ("attributes", gfc_match_gcc_attributes, ST_ATTR_DECL);
+  match ("allocate", gfc_match_gcc_allocate, ST_NONE);
   match ("unroll", gfc_match_gcc_unroll, ST_NONE);
   match ("builtin", gfc_match_gcc_builtin, ST_NONE);
   match ("ivdep", gfc_match_gcc_ivdep, ST_NONE);
@@ -6847,6 +6848,13 @@ parse_executable (gfc_statement st)
       if (directive_novector)
 	gfc_error ("%<GCC novector%> "
 		   "directive not at the start of a loop at %C");
+
+      if (directive_allocate_align)
+	{
+	  gfc_error ("%<GCC allocate%> directive not immediately before an "
+		     "ALLOCATE statement at %C");
+	  gfc_free_gcc_alloc_align ();
+	}
 
       st = next_statement ();
     }

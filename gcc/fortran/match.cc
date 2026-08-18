@@ -5416,6 +5416,28 @@ alloc_opt_list:
   new_st.ext.alloc.list = head;
   new_st.ext.alloc.ts = ts;
 
+  /* Apply a preceding !GCC$ ALLOCATE ALIGN directive.  */
+  if (directive_allocate_align)
+    {
+      gfc_gcc_alloc_align *d;
+      for (d = directive_allocate_align; d; d = d->next)
+	{
+	  gfc_alloc *a;
+	  bool found = false;
+	  for (a = head; a; a = a->next)
+	    if (a->expr->symtree
+		&& strcmp (a->expr->symtree->n.sym->name, d->name) == 0)
+	      {
+		a->align = d->align;
+		found = true;
+	      }
+	  if (!found)
+	    gfc_warning (0, "Object %qs in !GCC$ ALLOCATE ALIGN directive does "
+			 "not appear in the ALLOCATE statement at %C", d->name);
+	}
+      gfc_free_gcc_alloc_align ();
+    }
+
   if (type_param_spec_list)
     gfc_free_actual_arglist (type_param_spec_list);
 

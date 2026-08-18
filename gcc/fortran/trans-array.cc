@@ -6781,7 +6781,8 @@ bool
 gfc_array_allocate (gfc_se * se, gfc_expr * expr, tree status, tree errmsg,
 		    tree errlen, tree label_finish, tree expr3_elem_size,
 		    gfc_expr *expr3, tree e3_arr_desc, bool e3_has_nodescriptor,
-		    gfc_omp_namelist *omp_alloc, bool explicit_ts)
+		    gfc_omp_namelist *omp_alloc, bool explicit_ts,
+		    unsigned user_align)
 {
   tree tmp;
   tree pointer;
@@ -7026,7 +7027,8 @@ gfc_array_allocate (gfc_se * se, gfc_expr * expr, tree status, tree errmsg,
     gfc_allocate_allocatable (&elseblock, pointer, size, token,
 			      status, errmsg, errlen, label_finish, expr,
 			      coref != NULL ? coref->u.ar.as->corank : 0,
-			      omp_cond, omp_alt_alloc, succ_add_expr);
+			      omp_cond, omp_alt_alloc, succ_add_expr,
+			      user_align);
   else if (non_ulimate_coarray_ptr_comp && token)
     /* The token is set only for GFC_FCOARRAY_LIB mode.  */
     gfc_allocate_using_caf_lib (&elseblock, pointer, size, token, status,
@@ -7034,7 +7036,8 @@ gfc_array_allocate (gfc_se * se, gfc_expr * expr, tree status, tree errmsg,
 				GFC_CAF_COARRAY_ALLOC_ALLOCATE_ONLY);
   else
     gfc_allocate_using_malloc (&elseblock, pointer, size, status,
-			       omp_cond, omp_alt_alloc, succ_add_expr);
+			       omp_cond, omp_alt_alloc, succ_add_expr,
+			       user_align);
 
   if (dimension)
     {

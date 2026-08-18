@@ -3045,6 +3045,8 @@ gfc_iterator;
 typedef struct gfc_alloc
 {
   gfc_expr *expr;
+  /* From !GCC$ ALLOCATE ALIGN(n), in bytes; 0 if none.  */
+  unsigned align;
   struct gfc_alloc *next;
 }
 gfc_alloc;
@@ -3465,6 +3467,17 @@ extern int directive_unroll;
 extern bool directive_ivdep;
 extern bool directive_vector;
 extern bool directive_novector;
+
+/* Set by !GCC$ ALLOCATE ALIGN(n), used by the next ALLOCATE.  */
+typedef struct gfc_gcc_alloc_align
+{
+  char name[GFC_MAX_SYMBOL_LEN + 1];
+  unsigned align;
+  struct gfc_gcc_alloc_align *next;
+}
+gfc_gcc_alloc_align;
+extern gfc_gcc_alloc_align *directive_allocate_align;
+void gfc_free_gcc_alloc_align (void);
 
 /* SIMD clause enum.  */
 enum gfc_simd_clause

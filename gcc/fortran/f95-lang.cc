@@ -1031,6 +1031,11 @@ gfc_init_builtin_functions (void)
 		      "calloc", ATTR_NOTHROW_LEAF_MALLOC_LIST);
   DECL_IS_MALLOC (builtin_decl_explicit (BUILT_IN_CALLOC)) = 1;
 
+  gfc_define_builtin ("__builtin_aligned_alloc", ftype,
+		      BUILT_IN_ALIGNED_ALLOC,
+		      "aligned_alloc", ATTR_NOTHROW_LEAF_MALLOC_LIST);
+  DECL_IS_MALLOC (builtin_decl_explicit (BUILT_IN_ALIGNED_ALLOC)) = 1;
+
   ftype = build_function_type_list (pvoid_type_node, pvoid_type_node,
 				    size_type_node, NULL_TREE);
   gfc_define_builtin ("__builtin_realloc", ftype, BUILT_IN_REALLOC,

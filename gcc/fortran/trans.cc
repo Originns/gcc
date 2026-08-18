@@ -819,7 +819,7 @@ gfc_call_malloc (stmtblock_t * block, tree type, tree size)
 void
 gfc_allocate_using_malloc (stmtblock_t * block, tree pointer,
 			   tree size, tree status, tree cond, tree alt_alloc,
-			   tree extra_success_expr)
+			   tree extra_success_expr, unsigned align)
 {
   tree tmp, error_cond;
   stmtblock_t on_error;
@@ -838,8 +838,29 @@ gfc_allocate_using_malloc (stmtblock_t * block, tree pointer,
 			 size, build_int_cst (size_type_node, 1));
 
   if (!cond_is_true)
-    tmp = build_call_expr_loc (input_location,
-			       builtin_decl_explicit (BUILT_IN_MALLOC), 1, tmp);
+    {
+      if (align > 0)
+	{
+	  /* aligned_alloc wants the size to be a multiple of the
+	     alignment, so round it up.  */
+	  tree mask = build_int_cst (size_type_node, align - 1);
+	  tmp = fold_build2_loc (input_location, PLUS_EXPR, size_type_node,
+				 tmp, mask);
+	  tmp = fold_build2_loc (input_location, BIT_AND_EXPR,
+				 size_type_node, tmp,
+				 fold_build1_loc (input_location, BIT_NOT_EXPR,
+						  size_type_node, mask));
+	  tmp = build_call_expr_loc (input_location,
+				     builtin_decl_explicit
+				       (BUILT_IN_ALIGNED_ALLOC), 2,
+				     build_int_cst (size_type_node, align),
+				     tmp);
+	}
+      else
+	tmp = build_call_expr_loc (input_location,
+				   builtin_decl_explicit (BUILT_IN_MALLOC),
+				   1, tmp);
+    }
   else
     tmp = alt_alloc;
 
@@ -960,7 +981,8 @@ void
 gfc_allocate_allocatable (stmtblock_t * block, tree mem, tree size,
 			  tree token, tree status, tree errmsg, tree errlen,
 			  tree label_finish, gfc_expr* expr, int corank,
-			  tree cond, tree alt_alloc, tree extra_success_expr)
+			  tree cond, tree alt_alloc, tree extra_success_expr,
+			  unsigned align)
 {
   stmtblock_t alloc_block;
   tree tmp, null_mem, alloc, error;
@@ -1059,7 +1081,7 @@ gfc_allocate_allocatable (stmtblock_t * block, tree mem, tree size,
     }
   else
     gfc_allocate_using_malloc (&alloc_block, mem, size, status,
-			       cond, alt_alloc, extra_success_expr);
+			       cond, alt_alloc, extra_success_expr, align);
 
   alloc = gfc_finish_block (&alloc_block);
 

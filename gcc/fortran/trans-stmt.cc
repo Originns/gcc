@@ -6703,6 +6703,9 @@ gfc_trans_allocate (gfc_code * code, gfc_omp_namelist *omp_allocate)
   if (!code->ext.alloc.list)
     return NULL_TREE;
 
+  /* Requested alignment of the current object, in bytes; 0 if none.  */
+  unsigned user_align = 0;
+
   stat = tmp = memsz = al_vptr = al_len = NULL_TREE;
   expr3 = expr3_vptr = expr3_len = expr3_esize = NULL_TREE;
   label_errmsg = label_finish = errmsg = errlen = NULL_TREE;
@@ -7171,6 +7174,25 @@ gfc_trans_allocate (gfc_code * code, gfc_omp_namelist *omp_allocate)
   for (al = code->ext.alloc.list; al != NULL; al = al->next)
     {
       expr = gfc_copy_expr (al->expr);
+
+      /* Take the larger of the ALLOCATE directive and the symbol's
+	 attribute.  The attribute does not apply to component refs.  */
+      user_align = al->align;
+      if (expr->symtree
+	  && (expr->symtree->n.sym->attr.ext_attr & (1 << EXT_ATTR_ALIGN)))
+	{
+	  bool comp_ref = false;
+	  for (gfc_ref *r = expr->ref; r; r = r->next)
+	    if (r->type == REF_COMPONENT)
+	      {
+		comp_ref = true;
+		break;
+	      }
+	  if (!comp_ref)
+	    user_align = MAX (user_align,
+			      expr->symtree->n.sym->attr.ext_align);
+	}
+
       /* UNLIMITED_POLY () needs the _data component to be set, when
 	 expr is a unlimited polymorphic object.  But the _data component
 	 has not been set yet, so check the derived type's attr for the
@@ -7304,7 +7326,8 @@ gfc_trans_allocate (gfc_code * code, gfc_omp_namelist *omp_allocate)
 			       tmp, e3rhs ? e3rhs : code->expr3,
 			       e3_is == E3_DESC ? expr3 : NULL_TREE,
 			       e3_has_nodescriptor, omp_alloc_item,
-			       code->ext.alloc.ts.type != BT_UNKNOWN))
+			       code->ext.alloc.ts.type != BT_UNKNOWN,
+			       user_align))
 	{
 	  /* A scalar or derived type.  First compute the size to
 	     allocate.
@@ -7476,10 +7499,12 @@ gfc_trans_allocate (gfc_code * code, gfc_omp_namelist *omp_allocate)
 	    gfc_allocate_allocatable (&se.pre, se.expr, memsz,
 				      NULL_TREE, stat, errmsg, errlen,
 				      label_finish, expr, 0,
-				      omp_cond, omp_alt_alloc, succ_add_expr);
+				      omp_cond, omp_alt_alloc, succ_add_expr,
+				      user_align);
 	  else
 	    gfc_allocate_using_malloc (&se.pre, se.expr, memsz, stat,
-				      omp_cond, omp_alt_alloc, succ_add_expr);
+				      omp_cond, omp_alt_alloc, succ_add_expr,
+				      user_align);
 	}
       else
 	{

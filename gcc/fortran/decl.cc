@@ -13023,6 +13023,96 @@ gfc_match_gcc_unroll (void)
   return MATCH_ERROR;
 }
 
+gfc_gcc_alloc_align *directive_allocate_align = NULL;
+
+void
+gfc_free_gcc_alloc_align (void)
+{
+  gfc_gcc_alloc_align *p, *q;
+  for (p = directive_allocate_align; p; p = q)
+    {
+      q = p->next;
+      free (p);
+    }
+  directive_allocate_align = NULL;
+}
+
+/* Match a !GCC$ ALLOCATE statement of the form:
+      !GCC$ ALLOCATE (var [, var]...) ALIGN(n)
+
+   The named objects are aligned to n bytes by the ALLOCATE that follows.
+   n must be a positive power of two.  */
+match
+gfc_match_gcc_allocate (void)
+{
+  char name[GFC_MAX_SYMBOL_LEN + 1];
+  gfc_gcc_alloc_align *head = NULL, *tail = NULL;
+  int align;
+
+  /* Drop a previous directive that was never consumed.  */
+  gfc_free_gcc_alloc_align ();
+
+  if (gfc_match_char ('(') != MATCH_YES)
+    goto syntax;
+
+  for (;;)
+    {
+      if (gfc_match_name (name) != MATCH_YES)
+	goto syntax;
+
+      gfc_gcc_alloc_align *n = XCNEW (gfc_gcc_alloc_align);
+      strcpy (n->name, name);
+      if (head == NULL)
+	head = tail = n;
+      else
+	{
+	  tail->next = n;
+	  tail = n;
+	}
+
+      if (gfc_match_char (',') == MATCH_YES)
+	continue;
+      if (gfc_match_char (')') == MATCH_YES)
+	break;
+      goto syntax;
+    }
+
+  if (gfc_match (" align (") != MATCH_YES)
+    goto syntax;
+  if (gfc_match_small_int (&align) != MATCH_YES)
+    goto syntax;
+  if (gfc_match_char (')') != MATCH_YES)
+    goto syntax;
+  if (gfc_match_eos () != MATCH_YES)
+    goto syntax;
+
+  if (align < 1 || (align & (align - 1)) != 0)
+    {
+      gfc_error ("ALIGN value (%d) in !GCC$ ALLOCATE directive at %C must be "
+		 "a positive power of two", align);
+      goto cleanup;
+    }
+
+  for (tail = head; tail; tail = tail->next)
+    tail->align = (unsigned) align;
+
+  directive_allocate_align = head;
+  return MATCH_YES;
+
+syntax:
+  gfc_error ("Syntax error in !GCC$ ALLOCATE directive at %C");
+cleanup:
+  {
+    gfc_gcc_alloc_align *p, *q;
+    for (p = head; p; p = q)
+      {
+	q = p->next;
+	free (p);
+      }
+  }
+  return MATCH_ERROR;
+}
+
 /* Match a !GCC$ builtin (b) attributes simd flags if('target') form:
 
    The parameter b is name of a middle-end built-in.

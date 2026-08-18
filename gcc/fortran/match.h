@@ -278,6 +278,7 @@ match gfc_match_contiguous (void);
 match gfc_match_dimension (void);
 match gfc_match_external (void);
 match gfc_match_gcc_attributes (void);
+match gfc_match_gcc_allocate (void);
 match gfc_match_gcc_builtin (void);
 match gfc_match_gcc_ivdep (void);
 match gfc_match_gcc_novector (void);
