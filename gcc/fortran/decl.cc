@@ -12849,6 +12849,7 @@ const ext_attr_t ext_attr_list[] = {
   { "noinline",     EXT_ATTR_NOINLINE,     NULL	       },
   { "noreturn",     EXT_ATTR_NORETURN,     NULL	       },
   { "weak",	    EXT_ATTR_WEAK,	   NULL	       },
+  { "align",	    EXT_ATTR_ALIGN,	   NULL	       },
   { NULL,           EXT_ATTR_LAST,         NULL        }
 };
 
@@ -12896,6 +12897,44 @@ gfc_match_gcc_attributes (void)
       if (!gfc_add_ext_attribute (&attr, (ext_attr_id_t)id, &gfc_current_locus))
 	return MATCH_ERROR;
 
+      /* ALIGN(n) takes a mandatory value.  */
+      if (id == EXT_ATTR_ALIGN)
+	{
+	  int align;
+
+	  gfc_gobble_whitespace ();
+	  ch = gfc_peek_ascii_char ();
+	  if (ch != '(')
+	    {
+	      gfc_error ("ALIGN attribute at %C requires a value, e.g. "
+			 "%<ALIGN(16)%>");
+	      return MATCH_ERROR;
+	    }
+
+	  gfc_next_ascii_char ();
+
+	  if (gfc_match_small_int (&align) != MATCH_YES)
+	    {
+	      gfc_error ("Expected a constant integer after ALIGN( at %C");
+	      return MATCH_ERROR;
+	    }
+
+	  if (gfc_match_char (')') != MATCH_YES)
+	    {
+	      gfc_error ("Missing %<)%> in ALIGN attribute at %C");
+	      return MATCH_ERROR;
+	    }
+
+	  if (align < 1 || (align & (align - 1)) != 0)
+	    {
+	      gfc_error ("ALIGN value (%d) at %C must be a positive power "
+			 "of two", align);
+	      return MATCH_ERROR;
+	    }
+
+	  attr.ext_align = (unsigned) align;
+	}
+
       gfc_gobble_whitespace ();
       ch = gfc_next_ascii_char ();
       if (ch == ':')
@@ -12924,6 +12963,16 @@ gfc_match_gcc_attributes (void)
 	return MATCH_ERROR;
 
       sym->attr.ext_attr |= attr.ext_attr;
+      if (attr.ext_attr & (1 << EXT_ATTR_ALIGN))
+	{
+	  if (sym->attr.ext_align && sym->attr.ext_align != attr.ext_align)
+	    {
+	      gfc_error ("Symbol %qs at %C already has ALIGN(%u)",
+			 sym->name, sym->attr.ext_align);
+	      return MATCH_ERROR;
+	    }
+	  sym->attr.ext_align = attr.ext_align;
+	}
 
       if (gfc_match_eos () == MATCH_YES)
 	break;

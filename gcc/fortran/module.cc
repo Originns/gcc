@@ -2103,7 +2103,8 @@ enum ab_attribute
   AB_OMP_REQ_MEM_ORDER_SEQ_CST, AB_OMP_REQ_MEM_ORDER_ACQ_REL,
   AB_OMP_REQ_MEM_ORDER_ACQUIRE, AB_OMP_REQ_MEM_ORDER_RELEASE,
   AB_OMP_REQ_MEM_ORDER_RELAXED, AB_OMP_DEVICE_TYPE_NOHOST,
-  AB_OMP_DEVICE_TYPE_HOST, AB_OMP_DEVICE_TYPE_ANY, AB_OMP_GROUPPRIVATE
+  AB_OMP_DEVICE_TYPE_HOST, AB_OMP_DEVICE_TYPE_ANY, AB_OMP_GROUPPRIVATE,
+  AB_ALIGN
 };
 
 static const mstring attr_bits[] =
@@ -2194,6 +2195,7 @@ static const mstring attr_bits[] =
     minit ("OMP_DEVICE_TYPE_HOST", AB_OMP_DEVICE_TYPE_HOST),
     minit ("OMP_DEVICE_TYPE_NOHOST", AB_OMP_DEVICE_TYPE_NOHOST),
     minit ("OMP_DEVICE_TYPE_ANYHOST", AB_OMP_DEVICE_TYPE_ANY),
+    minit ("ALIGN", AB_ALIGN),
     minit (NULL, -1)
 };
 
@@ -2280,6 +2282,12 @@ mio_symbol_attribute (symbol_attribute *attr)
 
   if (iomode == IO_OUTPUT)
     {
+      if (attr->ext_align)
+	{
+	  MIO_NAME (ab_attribute) (AB_ALIGN, attr_bits);
+	  unsigned ea = attr->ext_align;
+	  mio_integer ((int *) &ea);
+	}
       if (attr->allocatable)
 	MIO_NAME (ab_attribute) (AB_ALLOCATABLE, attr_bits);
       if (attr->artificial)
@@ -2505,6 +2513,13 @@ mio_symbol_attribute (symbol_attribute *attr)
 
 	  switch ((ab_attribute) find_enum (attr_bits))
 	    {
+	    case AB_ALIGN:
+	      {
+		unsigned ea;
+		mio_integer ((int *) &ea);
+		attr->ext_align = ea;
+	      }
+	      break;
 	    case AB_ALLOCATABLE:
 	      attr->allocatable = 1;
 	      break;

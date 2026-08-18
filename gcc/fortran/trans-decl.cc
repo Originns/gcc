@@ -863,6 +863,25 @@ gfc_finish_var_decl (tree decl, gfc_symbol * sym)
   if (sym->attr.ext_attr & (1 << EXT_ATTR_WEAK))
     declare_weak (decl);
 
+  /* Handle !GCC$ ATTRIBUTES ALIGN(n).  Allocatables and pointers get their
+     alignment from ALLOCATE instead.  */
+  if ((sym->attr.ext_attr & (1 << EXT_ATTR_ALIGN))
+      && VAR_P (decl)
+      && !sym->attr.allocatable && !sym->attr.pointer)
+    {
+      unsigned align_bits = sym->attr.ext_align * BITS_PER_UNIT;
+      if (align_bits < TYPE_ALIGN (TREE_TYPE (decl)))
+	gfc_error ("ALIGN(%u) for %qs at %L is smaller than the natural "
+		   "alignment (%u) of its type", sym->attr.ext_align,
+		   sym->name, &sym->declared_at,
+		   TYPE_ALIGN_UNIT (TREE_TYPE (decl)));
+      else
+	{
+	  SET_DECL_ALIGN (decl, align_bits);
+	  DECL_USER_ALIGN (decl) = 1;
+	}
+    }
+
   /* Handle threadprivate variables.  */
   if (sym->attr.threadprivate
       && (TREE_STATIC (decl) || DECL_EXTERNAL (decl)))
